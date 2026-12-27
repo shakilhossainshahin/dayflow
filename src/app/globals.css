@@ -28,9 +28,11 @@
   --glass-strong: rgb(255 255 255 / 0.82);
   --glass-border: rgb(255 255 255 / 0.7);
   --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.04), 0 8px 32px rgb(31 38 135 / 0.08);
-  --blob-1: #a5c8ff;
-  --blob-2: #ffc9e0;
-  --blob-3: #c6f0d8;
+  --blob-1: #8fb8ff;
+  --blob-2: #ffb8d9;
+  --blob-3: #b4ecd0;
+  --blob-4: #d6c2ff;
+  --card-hi: rgb(255 255 255 / 0.9);
   color-scheme: light;
 }
 
@@ -43,9 +45,11 @@
   --glass-strong: rgb(36 36 38 / 0.82);
   --glass-border: rgb(255 255 255 / 0.08);
   --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 12px 40px rgb(0 0 0 / 0.45);
-  --blob-1: #1d3b78;
-  --blob-2: #4a1d4f;
-  --blob-3: #10403a;
+  --blob-1: #1f4aa8;
+  --blob-2: #5b1f63;
+  --blob-3: #0f5248;
+  --blob-4: #3a2a8f;
+  --card-hi: rgb(255 255 255 / 0.14);
   color-scheme: dark;
 }
 
@@ -116,3 +120,61 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Immersive layer ---------- */
+
+/* Slow-drifting aurora blobs behind the glass */
+@keyframes drift-a { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(12vw, 8vh, 0) scale(1.18); } 100% { transform: translate3d(-6vw, 14vh, 0) scale(0.92); } }
+@keyframes drift-b { 0% { transform: translate3d(0, 0, 0) scale(1.05); } 50% { transform: translate3d(-14vw, -6vh, 0) scale(0.9); } 100% { transform: translate3d(-4vw, 12vh, 0) scale(1.12); } }
+@keyframes drift-c { 0% { transform: translate3d(0, 0, 0) scale(0.95); } 50% { transform: translate3d(10vw, -12vh, 0) scale(1.15); } 100% { transform: translate3d(-10vw, -4vh, 0) scale(1); } }
+.aurora { position: absolute; border-radius: 9999px; will-change: transform; }
+.aurora-a { animation: drift-a 26s ease-in-out infinite alternate; }
+.aurora-b { animation: drift-b 32s ease-in-out infinite alternate; }
+.aurora-c { animation: drift-c 29s ease-in-out infinite alternate; }
+
+/* Film grain so the gradients don't band */
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+}
+
+/* Brand gradients for hero cards and primary actions */
+@utility hero-grad {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(255 255 255 / 0.22) 0%, transparent 45%),
+    linear-gradient(135deg, #0a84ff 0%, #5e5ce6 55%, #bf5af2 100%);
+  color: white;
+  box-shadow: 0 18px 40px -12px rgb(94 92 230 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+@utility hero-grad-warm {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(255 255 255 / 0.22) 0%, transparent 45%),
+    linear-gradient(135deg, #ff9f0a 0%, #ff375f 60%, #bf5af2 100%);
+  color: white;
+  box-shadow: 0 18px 40px -12px rgb(255 55 95 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+@utility btn-grad {
+  background: linear-gradient(135deg, #0a84ff 0%, #5e5ce6 100%);
+  color: white;
+  box-shadow: 0 10px 26px -6px rgb(10 132 255 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+/* Glass card with a light top edge, for an "lifted" feel */
+@utility card {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--card-hi);
+}
+
+/* Space for the floating bottom nav on phones */
+.pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 7.5rem); }
+@media (min-width: 64rem) { .pb-nav { padding-bottom: 2rem; } }
+
+/* Staggered entrance */
+@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.5s var(--ease-spring) both; }
+
+.tabular { font-variant-numeric: tabular-nums; }

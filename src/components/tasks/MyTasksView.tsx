@@ -1,14 +1,14 @@
 "use client";
 
 import { AnimatePresence } from "framer-motion";
-import { CheckCircle2, Inbox, Search, Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, Inbox, Search, Sparkles, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Task } from "@/types/db";
 import { Segmented } from "@/components/ui/Segmented";
 import { EmptyState } from "@/components/shared/bits";
 import { QuickAdd } from "@/components/shared/QuickAdd";
 import { friendlyError } from "@/lib/errors";
-import { localDate } from "@/lib/datetime";
+import { dueLabel, localDate } from "@/lib/datetime";
 import { isAvailableTo, isDone, isMine, isOpen, isOverdue } from "@/lib/taskLogic";
 import { todayISO } from "@/lib/time";
 import { useNow } from "@/hooks/useNow";
@@ -73,11 +73,15 @@ export function MyTasksView() {
   }, [tab, lists, now, today]);
 
   const count = (t: Tab) => lists[t].length;
+  const next = tab === "active" && !q ? lists.active.find((t) => !t.is_personal && t.due_at) : undefined;
+  const nextAction = next ? actionFor(next) : null;
+  const nextDue = next && now ? dueLabel(next.due_at!, now) : null;
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-3 overflow-y-auto pb-28 lg:pb-8">
+    <div className="mx-auto flex h-full max-w-3xl flex-col gap-3 overflow-y-auto pb-nav [&>*]:shrink-0">
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
+          className="w-full sm:w-auto"
           value={tab}
           onChange={setTab}
           options={[
@@ -92,19 +96,33 @@ export function MyTasksView() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" className="w-full bg-transparent text-[13px] outline-none" aria-label="Filter tasks" />
         </label>
       </div>
-      {tab === "active" && <div className="glass rounded-[22px] p-2"><QuickAdd date={today} /></div>}
+      {next && nextDue && (
+        <section className={`rise relative overflow-hidden rounded-[26px] p-5 ${nextDue.tone === "overdue" ? "hero-grad-warm" : "hero-grad"}`}>
+          <div aria-hidden className="absolute -right-12 -top-14 h-44 w-44 rounded-full bg-white/15 blur-2xl" />
+          <p className="relative text-[11.5px] font-bold uppercase tracking-[0.12em] text-white/75">{nextDue.tone === "overdue" ? "Overdue — needs a reason" : "Up next"}</p>
+          <button type="button" onClick={() => ui.openDetail(next.id)} className="relative mt-1 block text-left text-[21px] font-extrabold leading-tight tracking-tight">{next.title}</button>
+          <p className="relative mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-white/85">
+            {nextDue.tone === "overdue" ? <TriangleAlert size={14} /> : <Clock size={14} />}{nextDue.text}
+            {next.role_id && roleMap.get(next.role_id) && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">{roleMap.get(next.role_id)!.name}</span>}
+          </p>
+          {nextAction && (
+            <button type="button" onClick={nextAction.onClick} className="relative mt-4 w-full rounded-full bg-white py-3 text-[14.5px] font-bold text-[#3a3ad6] shadow-lg active:scale-[0.98]">{nextAction.label}</button>
+          )}
+        </section>
+      )}
+      {tab === "active" && <div className="card rounded-[22px] p-2"><QuickAdd date={today} /></div>}
       {tab === "available" && lists.available.length > 0 && (
         <p className="px-1 text-[12.5px] text-muted">These tasks were given to your role. Take one and it becomes yours; your manager sees who took it.</p>
       )}
       {groups.every((g) => !g.items.length) ? (
-        <div className="glass rounded-[22px]">
+        <div className="card rounded-[24px]">
           {tab === "available" ? <EmptyState icon={<Sparkles size={32} strokeWidth={1.5} />} title="Nothing open right now" body="New tasks for your role show up here instantly." />
             : tab === "done" ? <EmptyState icon={<CheckCircle2 size={32} strokeWidth={1.5} />} title="Nothing finished yet" />
             : <EmptyState icon={<Inbox size={32} strokeWidth={1.5} />} title="You're all clear" body="Tasks assigned to you will appear here." />}
         </div>
       ) : (
         groups.map((g) => (
-          <section key={g.id} className="glass rounded-[22px] p-2">
+          <section key={g.id} className="card rise rounded-[24px] p-2">
             {g.label && <h3 className={`px-3 pb-1 pt-2 text-[12.5px] font-semibold ${g.id === "overdue" ? "text-ios-red" : "text-muted"}`}>{g.label} · {g.items.length}</h3>}
             <ul><AnimatePresence initial={false}>
               {g.items.map((t) => (

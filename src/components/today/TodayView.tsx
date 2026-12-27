@@ -18,6 +18,7 @@ import { useSettings } from "@/store/settings";
 import { toast } from "@/store/toasts";
 import { useUI } from "@/store/ui";
 import { DaySummary } from "./DaySummary";
+import { WeekStrip } from "./WeekStrip";
 import { PANEL_ID, TIMELINE_ID, markDragEnd, pxToMinutes, type DragData } from "./dnd";
 import { PlanCard, PlanPanel, type PanelGroup } from "./PlanPanel";
 import { Timeline, type DeadlineMark, type DropPreview } from "./Timeline";
@@ -93,6 +94,8 @@ export function TodayView({ date }: { date: string }) {
     return { planned, groups, dayItems, deadlines, overdueCount: overdue.length };
   }, [mine, toItem, date]);
 
+  const busyDays = useMemo(() => new Set(mine.filter((t) => isOpen(t) && t.due_at).map((t) => localDate(t.due_at!))), [mine]);
+
   const available = useMemo(() => tasks.filter((t) => isAvailableTo(t, membership?.role_id ?? null)).length, [tasks, membership?.role_id]);
 
   const timelineRef = useRef<HTMLDivElement | null>(null);
@@ -159,14 +162,19 @@ export function TodayView({ date }: { date: string }) {
   return (
     <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd}
       onDragCancel={() => { setActive(null); setPreview(null); markDragEnd(); }} autoScroll={{ threshold: { x: 0, y: 0.12 } }}>
-      <div className="flex h-full min-h-0 flex-col gap-3 lg:flex-row lg:gap-4">
+      <div className="pb-nav flex h-full min-h-0 flex-col gap-3 lg:flex-row lg:gap-4">
+        {!isDesktop && <WeekStrip date={date} today={today} busy={busyDays} onPick={ui.setSelectedDate} />}
         {!isDesktop && (overdueCount > 0 || available > 0 || groups.length > 0) && (
-          <button type="button" onClick={() => ui.setView("tasks")} className="glass flex items-center justify-between rounded-2xl px-4 py-2.5 text-[13px] font-semibold">
-            <span>{groups.reduce((n, g) => n + g.items.length, 0)} to plan{overdueCount ? ` · ${overdueCount} overdue` : ""}{available ? ` · ${available} open to take` : ""}</span>
-            <span className="text-ios-blue">My tasks →</span>
+          <button type="button" onClick={() => ui.setView("tasks")}
+            className={`flex items-center justify-between gap-3 rounded-[20px] px-4 py-3 text-left ${overdueCount ? "hero-grad-warm" : "hero-grad"}`}>
+            <span className="min-w-0">
+              <span className="block text-[15px] font-bold">{groups.reduce((n, g) => n + g.items.length, 0)} to plan{overdueCount ? ` · ${overdueCount} overdue` : ""}</span>
+              <span className="block text-[12px] text-white/80">{available ? `${available} open for your role · ` : ""}Hold & drag onto the timeline to plan</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-white/20 px-3 py-1.5 text-[12.5px] font-bold">Open →</span>
           </button>
         )}
-        <div className="glass relative min-h-0 flex-1 overflow-hidden rounded-[24px]">
+        <div className="card relative min-h-0 flex-1 overflow-hidden rounded-[24px]">
           <Timeline date={date} items={planned} deadlines={deadlines} isToday={isToday} nowMinutes={nowMinutes} hour12={hour12} preview={preview}
             timelineRef={timelineRef} onCreateAt={onCreateAt} onToggle={onToggle} onResize={onResize} onOpen={onOpen} />
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
@@ -18,6 +18,9 @@ interface Props {
 }
 
 export function Sheet({ open, onClose, title, children, footer, className, variant = "sheet", labelledBy }: Props) {
+  const controls = useDragControls();
+  const draggable = variant === "sheet";
+  const startDrag = (e: React.PointerEvent) => { if (draggable && window.innerWidth < 640) controls.start(e); };
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -40,7 +43,7 @@ export function Sheet({ open, onClose, title, children, footer, className, varia
           )}
         >
           <motion.div
-            className="absolute inset-0 bg-black/25 dark:bg-black/50"
+            className="absolute inset-0 bg-black/30 backdrop-blur-[2px] dark:bg-black/55"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -55,18 +58,28 @@ export function Sheet({ open, onClose, title, children, footer, className, varia
               "glass-strong relative flex max-h-[92dvh] w-full flex-col overflow-hidden",
               variant === "top"
                 ? "max-w-xl rounded-[22px]"
-                : "rounded-t-[28px] sm:max-w-lg sm:rounded-[28px] pb-[env(safe-area-inset-bottom)]",
+                : "rounded-t-[30px] sm:max-w-lg sm:rounded-[28px] pb-[env(safe-area-inset-bottom)] shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.35)]",
               className,
             )}
             initial={variant === "top" ? { opacity: 0, scale: 0.96, y: -8 } : { opacity: 0, y: 40, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={variant === "top" ? { opacity: 0, scale: 0.97 } : { opacity: 0, y: 40, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 420, damping: 36 }}
+            drag={draggable ? "y" : false}
+            dragListener={false}
+            dragControls={controls}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.8 }}
+            onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 650) onClose(); }}
           >
+            {draggable && (
+              <div onPointerDown={startDrag} className="absolute inset-x-0 top-0 z-10 flex h-6 touch-none justify-center pt-2 sm:hidden" aria-hidden>
+                <div className="h-1.5 w-10 rounded-full bg-black/20 dark:bg-white/25" />
+              </div>
+            )}
             {title && (
-              <div className="flex items-center justify-between px-5 pt-4 pb-2">
-                <div className="mx-auto h-1.5 w-10 rounded-full bg-black/15 dark:bg-white/20 sm:hidden absolute left-1/2 top-2 -translate-x-1/2" />
-                <h2 id={labelledBy} className="text-[17px] font-semibold tracking-tight">{title}</h2>
+              <div onPointerDown={startDrag} className="flex touch-none items-center justify-between px-5 pt-5 pb-2 sm:touch-auto sm:pt-4">
+                <h2 id={labelledBy} className="text-[18px] font-bold tracking-tight">{title}</h2>
                 <button
                   type="button"
                   onClick={onClose}

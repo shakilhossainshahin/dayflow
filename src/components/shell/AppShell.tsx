@@ -127,7 +127,7 @@ function Workspace() {
   if (loading || loadedOrg !== orgId || !selectedDate) return <Splash />;
 
   return (
-    <div className="relative z-10 mx-auto flex h-full w-full max-w-[1600px] gap-4 px-3 sm:px-5 lg:p-4">
+    <div className="relative z-10 mx-auto flex h-full w-full max-w-[1600px] gap-4 px-4 sm:px-6 lg:p-4">
       <Sidebar today={today} />
       <main className="flex min-w-0 flex-1 flex-col">
         <Header today={today} />
@@ -164,9 +164,11 @@ function Center({ children }: { children: React.ReactNode }) {
 function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute -left-32 -top-40 h-[520px] w-[520px] rounded-full opacity-70 blur-[120px]" style={{ background: "var(--blob-1)" }} />
-      <div className="absolute -right-40 top-1/4 h-[480px] w-[480px] rounded-full opacity-60 blur-[120px]" style={{ background: "var(--blob-2)" }} />
-      <div className="absolute -bottom-48 left-1/3 h-[520px] w-[520px] rounded-full opacity-60 blur-[130px]" style={{ background: "var(--blob-3)" }} />
+      <div className="aurora aurora-a -left-40 -top-48 h-[560px] w-[560px] opacity-75 blur-[110px]" style={{ background: "var(--blob-1)" }} />
+      <div className="aurora aurora-b -right-48 top-[18%] h-[520px] w-[520px] opacity-65 blur-[120px]" style={{ background: "var(--blob-2)" }} />
+      <div className="aurora aurora-c -bottom-56 left-[22%] h-[560px] w-[560px] opacity-60 blur-[130px]" style={{ background: "var(--blob-3)" }} />
+      <div className="aurora aurora-a bottom-[10%] -right-24 h-[380px] w-[380px] opacity-50 blur-[120px]" style={{ background: "var(--blob-4)", animationDelay: "-9s" }} />
+      <div className="grain absolute inset-0" />
     </div>
   );
 }

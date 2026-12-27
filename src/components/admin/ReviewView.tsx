@@ -24,7 +24,7 @@ export function ReviewView() {
     return <div className="glass mx-auto max-w-3xl rounded-[22px]"><EmptyState icon={<CheckCheck size={34} strokeWidth={1.5} />} title="Nothing to review" body="Submissions and requests for more time land here in real time." /></div>;
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto pb-28 lg:pb-8">
+    <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto pb-nav [&>*]:shrink-0">
       {exts.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className="px-1 text-[13px] font-semibold uppercase tracking-wide text-muted">More time requested · {exts.length}</h3>
@@ -37,7 +37,7 @@ export function ReviewView() {
           {pending.map((s) => {
             const t = task(s.task_id);
             return (
-              <article key={s.id} className="glass rounded-[22px] p-4">
+              <article key={s.id} className="card rise rounded-[24px] p-4">
                 <div className="flex items-center gap-2.5">
                   <Avatar id={s.user_id} name={profileName(d.profiles, s.user_id)} />
                   <div className="min-w-0 flex-1">
@@ -95,7 +95,7 @@ function ExtensionCard({ id }: { id: string }) {
     }
   };
   return (
-    <article className="glass rounded-[22px] p-4">
+    <article className="card rise rounded-[24px] p-4">
       <div className="flex items-center gap-2.5">
         <Avatar id={e.user_id} name={profileName(d.profiles, e.user_id)} />
         <div className="min-w-0 flex-1">

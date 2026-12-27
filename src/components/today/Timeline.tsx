@@ -52,7 +52,7 @@ export function Timeline(p: Props) {
   };
 
   return (
-    <div ref={scrollRef} className="relative h-full overflow-y-auto overscroll-contain px-2 pb-28 lg:pb-8">
+    <div ref={scrollRef} className="relative h-full overflow-y-auto overscroll-contain px-2 pb-6">
       <div
         ref={setRefs}
         onClick={(e) => {

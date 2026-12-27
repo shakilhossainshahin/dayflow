@@ -45,15 +45,21 @@ export function AuthScreen({ inviteCode }: { inviteCode?: string | null }) {
       initial={{ opacity: 0, y: 16, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className="glass-strong relative z-10 w-full max-w-sm rounded-[28px] p-7"
+      className="glass-strong relative z-10 w-full max-w-sm rounded-[32px] p-7 shadow-[0_30px_80px_-20px_rgb(31_38_135/0.35)]"
     >
       <div className="mb-6 flex flex-col items-center gap-3 text-center">
-        <Logo size={52} />
+        <motion.div initial={{ rotate: -8, scale: 0.8 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 14 }}
+          className="rounded-[20px] shadow-[0_18px_40px_-10px_rgb(94_92_230/0.7)]"><Logo size={64} /></motion.div>
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight">Dayflow</h1>
+          <h1 className="bg-gradient-to-br from-[#0a84ff] to-[#bf5af2] bg-clip-text text-[32px] font-extrabold tracking-tight text-transparent">Dayflow</h1>
           <p className="text-[13px] text-muted">
             {inviteCode ? "Create an account or sign in to join your team." : "Plan, assign and deliver work on time."}
           </p>
+          {!inviteCode && (
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              {["Roles & teams", "Deadlines", "Live alerts"].map((t) => <span key={t} className="rounded-full bg-ios-blue/10 px-2.5 py-1 text-[11px] font-semibold text-ios-blue">{t}</span>)}
+            </div>
+          )}
         </div>
       </div>
       {mode !== "forgot" && (
@@ -88,7 +94,7 @@ export function AuthScreen({ inviteCode }: { inviteCode?: string | null }) {
         )}
         {error && <p role="alert" className="rounded-xl bg-ios-red/10 px-3 py-2 text-[12.5px] font-medium text-ios-red">{error}</p>}
         {info && <p className="rounded-xl bg-ios-green/10 px-3 py-2 text-[12.5px] font-medium text-ios-green">{info}</p>}
-        <Button type="submit" disabled={busy} className="mt-1 w-full">
+        <Button type="submit" disabled={busy} className="btn-grad mt-1 w-full py-3 text-[15px]">
           {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
         </Button>
       </form>
