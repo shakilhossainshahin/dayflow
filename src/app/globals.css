@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+/* Manual dark toggle (class on <html>) — Tailwind v4 CSS-first config */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-ios-blue: #0a84ff;
+  --color-ios-green: #30d158;
+  --color-ios-orange: #ff9f0a;
+  --color-ios-red: #ff453a;
+  --color-ios-purple: #bf5af2;
+  --color-ios-gray: #8e8e93;
+
+  --radius-glass: 1.25rem;
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root {
+  --bg: #f2f2f7;
+  --fg: #1c1c1e;
+  --muted: #6e6e73;
+  --hairline: rgb(60 60 67 / 0.12);
+  --glass-bg: rgb(255 255 255 / 0.62);
+  --glass-strong: rgb(255 255 255 / 0.82);
+  --glass-border: rgb(255 255 255 / 0.7);
+  --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.04), 0 8px 32px rgb(31 38 135 / 0.08);
+  --blob-1: #a5c8ff;
+  --blob-2: #ffc9e0;
+  --blob-3: #c6f0d8;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #000000;
+  --fg: #f5f5f7;
+  --muted: #98989d;
+  --hairline: rgb(84 84 88 / 0.45);
+  --glass-bg: rgb(28 28 30 / 0.55);
+  --glass-strong: rgb(36 36 38 / 0.82);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 12px 40px rgb(0 0 0 / 0.45);
+  --blob-1: #1d3b78;
+  --blob-2: #4a1d4f;
+  --blob-3: #10403a;
+  color-scheme: dark;
+}
+
+@utility glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+@utility glass-strong {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  backdrop-filter: blur(40px) saturate(200%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+@utility hairline {
+  border-color: var(--hairline);
+}
+
+@utility text-muted {
+  color: var(--muted);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+::selection { background: rgb(10 132 255 / 0.25); }
+
+/* Thin, unobtrusive scrollbars */
+* { scrollbar-width: thin; scrollbar-color: rgb(142 142 147 / 0.4) transparent; }
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+.dark input[type="date"]::-webkit-calendar-picker-indicator,
+.dark input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+
+:focus-visible {
+  outline: 2px solid var(--color-ios-blue);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
