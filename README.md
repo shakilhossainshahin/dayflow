@@ -1,70 +1,69 @@
-# Dayflow — Daily Planner & Time-Blocking
+# Dayflow — Team Tasks, Time-Blocking & Accountability
 
-A local-first daily task manager and time-blocking scheduler with an Apple-style Liquid-Glass UI. Installable as a PWA.
+Role-based task management for teams, with an Apple-style Liquid-Glass UI. Admins create roles and assign work, members plan their day, submit their work, and explain any delay. Your AI agent gets notified the moment something happens.
 
-**Stack:** Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (strict) · Tailwind CSS v4 · Framer Motion · dnd-kit · cmdk · Zustand · Lucide
+**Stack:** Next.js 16 · React 19 · TypeScript (strict) · Tailwind CSS v4 · Framer Motion · dnd-kit · cmdk · Zustand · Supabase (Postgres, Auth, Realtime, Storage, pg_cron, pg_net)
 
-## Features
+## How it works
 
-- **Day timeline** (24h, 15-min snapping): drag blocks to move them, drag the bottom edge to resize, click an empty slot to create a task, live "now" line, side-by-side layout for overlaps, red outline on conflicts.
-- **Anytime / Inbox**: unscheduled tasks. Drag one onto the timeline to schedule it, drag a block back to unschedule it, drag to reorder. Unfinished tasks from earlier days carry over into today.
-- **Week view**: 7 day columns. Drag one-off tasks between days, see progress per day.
-- **Quick add** (inline and in ⌘K): `Gym tomorrow 7am 45m #health !high`, `Standup 9:30-9:45 weekdays #work`, `Deep work 2-4pm #deep`.
-- **Command palette** (⌘K / Ctrl+K): create, search tasks, navigate, switch theme, export.
-- **Recurring tasks**: daily or work days (configurable, e.g. Sun–Thu), optional end date, **per-day completion**, delete one day or the whole series.
-- **Reminders**: 5/10/15 min before, shown in the app and as system notifications.
-- **Themes**: light, dark, or system (no flash on load).
-- **Settings**: 12/24h time, week start (Sat/Sun/Mon), work days, categories (rename, recolor, add, delete), JSON export/import, clear data.
-- **PWA**: manifest, icons (incl. maskable + Apple touch), offline app shell via service worker, "New task" shortcut.
-- **Keyboard**: `N` new · `T` today · `D/W/I` views · `←/→` prev/next · `,` settings · `Esc` close.
+| Who | What they do |
+|---|---|
+| **Admin** | Creates the workspace, roles (Designer, Developer, …) and invite links; manages people; sets up AI-agent webhooks. Everything a manager can do. |
+| **Manager** | Creates tasks for a **role** (anyone in it can take it) or a **person**, with deadline, priority, review and repeat settings. Reviews submissions, approves or sends back with notes, approves/declines requests for more time. Sees the dashboard. |
+| **Member** | Sees their tasks and the ones open to their role, takes tasks, plans them on the day timeline, submits work (note, links, files) and asks for more time before the deadline. |
 
-## Getting started
+**Task lifecycle:** To do → In progress → Submitted (awaiting review) → Done, or Changes requested → rework → resubmit.
+
+**Accountability:** submitting after the deadline is blocked until the member picks a reason category and writes what happened (at least 10 characters), enforced in the database. Every late submission and every overdue task shows up on the dashboard and in the CSV export, per role and per person.
+
+**Proactive:** a database job runs every 5 minutes. It sends "due soon" reminders, flags overdue tasks to the assignee and managers, and creates today's copy of repeating tasks. Notifications arrive instantly over Supabase Realtime, both in the app and as system notifications.
+
+## AI agent / automation webhooks
+
+Settings → **AI agent & automations** (admins). Add an `https://` URL and pick events. Dayflow's database calls it server-side via `pg_net`, so it works even when nobody has the app open.
+
+Events: `task.created`, `task.assigned`, `task.available`, `task.claimed`, `task.started`, `task.due_soon`, `task.overdue`, `task.submitted`, `task.approved`, `task.changes_requested`, `task.deadline_changed`, `extension.requested|approved|rejected`, `member.joined`.
+
+```
+POST <your URL>
+Authorization: Bearer <webhook secret>
+X-Dayflow-Event: task.created
+{ "event": "...", "occurred_at": "...", "workspace": {...}, "task": { "id", "title", "status", "priority", "due_at", "role", "assignee", "url" }, "actor": {...}, "data": {...} }
+```
+
+Point it at n8n / Make / Zapier / a Slack or WhatsApp bot / your own agent to message people the moment a task is assigned or goes overdue.
+
+## Setup
+
+The app ships with the public Supabase URL and publishable key of the `dayflow` project (safe in the browser; every table is protected by row-level security), so it deploys with no env vars. To use another project, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY`) and run `supabase/migrations/*.sql` in its SQL editor.
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev          # http://localhost:3000
+npm run check        # typecheck + lint + tests + build
 ```
 
-Scripts: `npm run build` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run check` (all four)
+First person to sign up → **Create a workspace** (becomes admin) → Team → add roles → create an invite link per role → send it. People sign up from the link and land in the right role.
 
-Requires Node ≥ 20.9.
-
-## Deploy to Vercel
-
-1. Push this repo to GitHub.
-2. In Vercel: **Add New → Project → Import** the repo. The framework is detected as Next.js; no settings or `vercel.json` needed.
-3. Deploy. The app is fully static, so it works on the free plan.
+Auth: email + password. Email confirmation is off so teammates can join instantly (joining still needs an invite). Turn it on in Supabase → Auth → Providers once custom SMTP is set up.
 
 ## Project structure
 
 ```
-src/
-  app/            layout (theme script, metadata), page, manifest.ts, icon
-  components/
-    day/          DayView (dnd context), Timeline, TimelineBlock, InboxPanel, DaySummary
-    week/         WeekView
-    inbox/        InboxView
-    editor/       TaskEditor sheet
-    palette/      CommandPalette (cmdk)
-    settings/     SettingsSheet, backup helpers
-    shell/        AppShell, Sidebar, Header, BottomTabBar, MiniCalendar, Logo
-    ui/           Checkbox, Sheet, Segmented, ProgressRing, Toaster
-  hooks/          useNow, useHydrated, useReminders, useHotkeys, useThemeSync, useMediaQuery
-  lib/            time, recurrence, conflicts, quick-add (+ tests)
-  store/          tasks, settings, ui, toasts (Zustand) + adapters/storage.ts
-  types/task.ts   data model
-public/           sw.js, icons/
+supabase/migrations/   schema, RLS, RPCs, triggers, cron, storage, realtime
+src/lib/supabase.ts    client
+src/store/             session (auth, workspaces), data (workspace data + realtime), ui, settings, toasts
+src/components/
+  auth/                sign in / sign up / reset, onboarding (create or join)
+  today/               day timeline: drag tasks to plan, resize, deadline markers
+  tasks/               my tasks, task detail + activity, submit (late reason), more-time request, task form
+  admin/               dashboard, board, review queue, team (people, roles, invites)
+  settings/            settings, AI-agent webhooks
+  shell/               app shell, sidebar, header, mobile tab bar, notifications
 ```
 
-## Data & persistence
+## Notes
 
-All data lives in `localStorage` through Zustand's `persist` middleware. Components only talk to the stores. To move to Supabase/PostgreSQL, implement Zustand's `StateStorage` interface in `src/store/adapters/storage.ts` (or replace the store actions with API calls) — no component changes needed. Every task has `createdAt`/`updatedAt` for future sync.
-
-Stores use `skipHydration` and rehydrate on the client, so server HTML stays deterministic and there are no hydration mismatches.
-
-## Notes & limits
-
-- **Reminders** work while the app is open (tab or installed PWA). True background push when the app is closed needs a push server (Web Push + VAPID keys) — a natural next step once there's a backend.
-- On iPhone, notifications need the app to be added to the Home Screen (iOS 16.4+).
-- Tasks can't cross midnight; `24:00` means end of day.
-- Moving a recurring block moves the whole series' time.
+- Reminders when the app is closed come through the webhook → your agent/messaging tool. Web Push can be added later.
+- Times are shown in each person's local time; repeating tasks use the workspace timezone (Settings → Workspace).
+- "Work days" (for repeating tasks) are set per workspace, default Sunday–Thursday.

@@ -1,113 +1,164 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useSyncExternalStore } from "react";
-import { DayView } from "@/components/day/DayView";
-import { WeekView } from "@/components/week/WeekView";
-import { InboxView } from "@/components/inbox/InboxView";
-import { TaskEditor } from "@/components/editor/TaskEditor";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { AuthScreen, NewPasswordScreen } from "@/components/auth/AuthScreen";
+import { Onboarding } from "@/components/auth/Onboarding";
+import { BoardView } from "@/components/admin/BoardView";
+import { DashboardView } from "@/components/admin/DashboardView";
+import { ReviewView } from "@/components/admin/ReviewView";
+import { TeamView } from "@/components/admin/TeamView";
 import { CommandPalette } from "@/components/palette/CommandPalette";
 import { SettingsSheet } from "@/components/settings/SettingsSheet";
+import { ExtensionSheet } from "@/components/tasks/ExtensionSheet";
+import { MyTasksView } from "@/components/tasks/MyTasksView";
+import { SubmitSheet } from "@/components/tasks/SubmitSheet";
+import { TaskDetailSheet } from "@/components/tasks/TaskDetailSheet";
+import { TaskFormSheet } from "@/components/tasks/TaskFormSheet";
+import { TodayView } from "@/components/today/TodayView";
 import { Toaster } from "@/components/ui/Toaster";
 import { useHotkeys } from "@/hooks/useHotkeys";
 import { useNow } from "@/hooks/useNow";
-import { useReminders } from "@/hooks/useReminders";
 import { useThemeSync } from "@/hooks/useThemeSync";
+import { friendlyError } from "@/lib/errors";
 import { todayISO } from "@/lib/time";
+import { useData } from "@/store/data";
+import { useMembership, useSession } from "@/store/session";
 import { useSettings } from "@/store/settings";
-import { useTaskStore } from "@/store/tasks";
+import { toast } from "@/store/toasts";
 import { useUI } from "@/store/ui";
 import { BottomTabBar } from "./BottomTabBar";
 import { Header } from "./Header";
+import { NotificationsPanel } from "./NotificationsPanel";
 import { Sidebar } from "./Sidebar";
 
-/** True once both persisted stores have loaded from storage (client only). */
-function useStoresHydrated(): boolean {
+function useSettingsHydrated() {
   return useSyncExternalStore(
-    (cb) => {
-      const a = useTaskStore.persist.onFinishHydration(cb);
-      const b = useSettings.persist.onFinishHydration(cb);
-      return () => { a(); b(); };
-    },
-    () => useTaskStore.persist.hasHydrated() && useSettings.persist.hasHydrated(),
+    (cb) => useSettings.persist.onFinishHydration(cb),
+    () => useSettings.persist.hasHydrated(),
     () => false,
   );
 }
 
+function readParam(name: string): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get(name);
+}
+
 export function AppShell() {
-  const hydrated = useStoresHydrated();
-  const selectedDate = useUI((s) => s.selectedDate);
-  const view = useUI((s) => s.view);
-  const now = useNow();
-  const today = now ? todayISO(new Date(now)) : "";
-  const ready = hydrated && Boolean(selectedDate);
+  const status = useSession((s) => s.status);
+  const memberships = useSession((s) => s.memberships);
+  const settingsReady = useSettingsHydrated();
+  const [invite] = useState(() => readParam("invite"));
 
-  // Load persisted state on the client (skipHydration keeps SSR markup deterministic).
-  useEffect(() => {
-    void useTaskStore.persist.rehydrate();
-    void useSettings.persist.rehydrate();
-  }, []);
-
-  // First run: pick today, seed a sample day, honour the PWA "New task" shortcut.
-  useEffect(() => {
-    if (!hydrated) return;
-    const t = todayISO();
-    const ui = useUI.getState();
-    if (!ui.selectedDate) ui.setSelectedDate(t);
-    useTaskStore.getState().seedDemo(t);
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("new") === "1") {
-      ui.openEditor({ defaults: { date: t } });
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-  }, [hydrated]);
-
-  // Service worker (production only, so dev hot-reload isn't cached).
+  useEffect(() => { void useSettings.persist.rehydrate(); }, []);
+  useEffect(() => useSession.getState().init(), []);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, []);
+  useThemeSync(settingsReady);
 
-  useThemeSync(hydrated);
-  useHotkeys(ready);
-  useReminders(ready);
+  // Signed in with an invite link while already in a workspace → join it straight away.
+  useEffect(() => {
+    if (status !== "signed_in" || !invite || !memberships.length) return;
+    useSession.getState().joinOrg(invite)
+      .then(() => toast({ title: "Joined the workspace" }))
+      .catch((e) => toast({ title: "Invite not used", description: friendlyError(e), tone: "error" }))
+      .finally(() => window.history.replaceState(null, "", window.location.pathname));
+  }, [status, invite, memberships.length]);
+
+  let content: React.ReactNode;
+  if (status === "loading") content = <Splash />;
+  else if (status === "recovery") content = <Center><NewPasswordScreen /></Center>;
+  else if (status === "signed_out") content = <Center><AuthScreen inviteCode={invite} /></Center>;
+  else if (!memberships.length) content = <Center><Onboarding inviteCode={invite} onDone={() => window.history.replaceState(null, "", window.location.pathname)} /></Center>;
+  else content = <Workspace />;
 
   return (
     <div className="relative flex h-dvh overflow-hidden">
       <Backdrop />
-      {!ready ? (
-        <Splash />
-      ) : (
-        <div className="relative z-10 mx-auto flex h-full w-full max-w-[1600px] gap-4 px-3 pt-0 sm:px-5 lg:p-4">
-          <Sidebar today={today} />
-          <main className="flex min-w-0 flex-1 flex-col">
-            <Header today={today} />
-            <div className="min-h-0 flex-1">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={view}
-                  className="h-full"
-                  initial={{ opacity: 0, y: 8, scale: 0.995 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.995 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 34 }}
-                >
-                  {view === "day" && <DayView date={selectedDate} />}
-                  {view === "week" && <WeekView date={selectedDate} />}
-                  {view === "inbox" && <InboxView date={selectedDate} />}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </main>
-          <BottomTabBar />
-          <TaskEditor />
-          <CommandPalette />
-          <SettingsSheet />
-          <Toaster />
-        </div>
-      )}
+      {content}
+      <Toaster />
     </div>
   );
+}
+
+function Workspace() {
+  const m = useMembership();
+  const orgId = useSession((s) => s.orgId);
+  const loading = useData((s) => s.loading);
+  const loadedOrg = useData((s) => s.orgId);
+  const view = useUI((s) => s.view);
+  const selectedDate = useUI((s) => s.selectedDate);
+  const now = useNow();
+  const today = now ? todayISO(new Date(now)) : "";
+  const manager = m?.access === "admin" || m?.access === "manager";
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!m || !orgId) return;
+    let unsub = () => {};
+    let live = true;
+    useData.getState().load(orgId, m.user_id, m.access)
+      .then(() => { if (live) unsub = useData.getState().subscribe(); })
+      .catch((e) => live && setError(friendlyError(e)));
+    return () => { live = false; unsub(); };
+  }, [orgId, m?.user_id, m?.access]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const ui = useUI.getState();
+    if (!ui.selectedDate) ui.setSelectedDate(todayISO());
+    if (manager && ui.view === "today" && !sessionStorage.getItem("dayflow:landed")) ui.setView("dashboard");
+    sessionStorage.setItem("dayflow:landed", "1");
+    const taskParam = readParam("task");
+    if (taskParam) { ui.openDetail(taskParam); window.history.replaceState(null, "", window.location.pathname); }
+    if (readParam("new") === "1") { ui.openForm({ personal: !manager }); window.history.replaceState(null, "", window.location.pathname); }
+  }, [manager]);
+
+  // Members can't open manager-only views.
+  useEffect(() => {
+    if (!manager && ["dashboard", "board", "review"].includes(view)) useUI.getState().setView("today");
+  }, [manager, view]);
+
+  useHotkeys(!!m, manager);
+
+  if (error) return <Center><div className="glass-strong rounded-3xl p-6 text-center"><p className="font-semibold">Couldn&apos;t load your workspace</p><p className="mt-1 text-[13px] text-muted">{error}</p></div></Center>;
+  if (loading || loadedOrg !== orgId || !selectedDate) return <Splash />;
+
+  return (
+    <div className="relative z-10 mx-auto flex h-full w-full max-w-[1600px] gap-4 px-3 sm:px-5 lg:p-4">
+      <Sidebar today={today} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <Header today={today} />
+        <div className="min-h-0 flex-1">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={view} className="h-full" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+              transition={{ type: "spring", stiffness: 380, damping: 34 }}>
+              {view === "today" && <TodayView date={selectedDate} />}
+              {view === "tasks" && <MyTasksView />}
+              {view === "dashboard" && manager && <DashboardView />}
+              {view === "board" && manager && <BoardView />}
+              {view === "review" && manager && <ReviewView />}
+              {view === "team" && <TeamView />}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </main>
+      <BottomTabBar />
+      <TaskDetailSheet />
+      <TaskFormSheet />
+      <SubmitSheet />
+      <ExtensionSheet />
+      <NotificationsPanel />
+      <CommandPalette />
+      <SettingsSheet />
+    </div>
+  );
+}
+
+function Center({ children }: { children: React.ReactNode }) {
+  return <div className="relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-4">{children}</div>;
 }
 
 function Backdrop() {

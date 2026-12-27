@@ -1,17 +1,17 @@
-import type { Occurrence } from "@/types/task";
 import { toMinutes } from "./time";
 
+export interface SpanLike { key: string; startTime?: string; endTime?: string }
 interface Span { key: string; start: number; end: number }
 
-function spans(list: Occurrence[]): Span[] {
+function spans(list: SpanLike[]): Span[] {
   return list
-    .filter((o) => o.task.startTime && o.task.endTime)
-    .map((o) => ({ key: o.key, start: toMinutes(o.task.startTime!), end: toMinutes(o.task.endTime!) }))
+    .filter((o) => o.startTime && o.endTime)
+    .map((o) => ({ key: o.key, start: toMinutes(o.startTime!), end: toMinutes(o.endTime!) }))
     .sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
-/** Keys of scheduled occurrences that overlap another one. */
-export function findConflicts(list: Occurrence[]): Set<string> {
+/** Keys of scheduled items that overlap another one. */
+export function findConflicts(list: SpanLike[]): Set<string> {
   const s = spans(list);
   const out = new Set<string>();
   for (let i = 0; i < s.length; i++) {
@@ -26,7 +26,7 @@ export function findConflicts(list: Occurrence[]): Set<string> {
 export interface LaneInfo { lane: number; lanes: number }
 
 /** Calendar-style side-by-side layout for overlapping blocks. */
-export function layoutLanes(list: Occurrence[]): Map<string, LaneInfo> {
+export function layoutLanes(list: SpanLike[]): Map<string, LaneInfo> {
   const s = spans(list);
   const result = new Map<string, LaneInfo>();
   let cluster: { span: Span; lane: number }[] = [];

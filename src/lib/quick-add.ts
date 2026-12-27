@@ -1,4 +1,6 @@
-import type { Category, Priority, RecurrenceType } from "@/types/task";
+import type { Priority, Recurrence } from "@/types/db";
+
+export interface Named { id: string; name: string }
 import { addDays, dayOfWeek, fromMinutes, isValidISODate } from "./time";
 
 export interface QuickAddResult {
@@ -8,7 +10,8 @@ export interface QuickAddResult {
   endTime?: string;
   priority?: Priority;
   categoryId?: string;
-  recurrence?: RecurrenceType;
+  assigneeId?: string;
+  recurrence?: Recurrence;
 }
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -35,7 +38,7 @@ function parseClock(raw: string, meridiem?: string): number | null {
  *   "Standup 9:30-9:45 weekdays #work"
  *   "Deep work 2pm-4pm #deep"
  */
-export function parseQuickAdd(input: string, baseDate: string, categories: Category[]): QuickAddResult {
+export function parseQuickAdd(input: string, baseDate: string, categories: Named[], people: Named[] = []): QuickAddResult {
   let text = ` ${input.trim()} `;
   const result: QuickAddResult = { title: "", date: baseDate };
   const take = (re: RegExp, fn: (m: RegExpMatchArray) => void) => {
@@ -57,6 +60,16 @@ export function parseQuickAdd(input: string, baseDate: string, categories: Categ
       categories.find((c) => c.name.toLowerCase().startsWith(q)) ??
       categories.find((c) => c.name.toLowerCase().replace(/\s+/g, "").includes(q.replace(/\s+/g, "")));
     if (hit) result.categoryId = hit.id;
+  });
+
+  // assignee: @name (first-name / prefix match)
+  take(/\s@([\p{L}\p{N}._-]+)(?=\s)/u, (m) => {
+    const q = m[1].toLowerCase();
+    const hit =
+      people.find((p) => p.name.toLowerCase() === q) ??
+      people.find((p) => p.name.toLowerCase().split(/\s+/)[0] === q) ??
+      people.find((p) => p.name.toLowerCase().startsWith(q));
+    if (hit) result.assigneeId = hit.id;
   });
 
   // recurrence

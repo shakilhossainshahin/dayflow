@@ -1,20 +1,22 @@
 "use client";
 
-import { Bell, Download, Keyboard, Palette, RotateCcw, Sparkles, Trash2, Upload, Plus } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { Bell, Bot, Building2, Keyboard, LogOut, Palette, Plus, User } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Segmented } from "@/components/ui/Segmented";
+import { Button, inputCls } from "@/components/shared/bits";
 import { SHORTCUTS } from "@/hooks/useHotkeys";
-import { todayISO } from "@/lib/time";
-import { CATEGORY_COLORS } from "@/store/defaults";
+import { friendlyError } from "@/lib/errors";
+import { ACCESS_LABEL } from "@/types/db";
+import { useData } from "@/store/data";
+import { useMembership, useSession } from "@/store/session";
 import { useSettings, type ThemePreference } from "@/store/settings";
-import { useTaskStore } from "@/store/tasks";
 import { toast } from "@/store/toasts";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/cn";
-import { downloadBackup, importBackup } from "./backup";
+import { AgentSection } from "./AgentSection";
 
-const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
@@ -25,197 +27,141 @@ function Section({ icon, title, children }: { icon: React.ReactNode; title: stri
     </section>
   );
 }
-
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[14px]">{label}</span>
-      {children}
-    </div>
-  );
+  return <div className="flex items-center justify-between gap-3"><span className="text-[14px]">{label}</span>{children}</div>;
 }
 
-const subscribePerm = (cb: () => void) => {
-  window.addEventListener("focus", cb);
-  return () => window.removeEventListener("focus", cb);
-};
+const subPerm = (cb: () => void) => { window.addEventListener("focus", cb); return () => window.removeEventListener("focus", cb); };
 const getPerm = () => (typeof Notification === "undefined" ? "unsupported" : Notification.permission);
 
 export function SettingsSheet() {
   const open = useUI((s) => s.settingsOpen);
   const setOpen = useUI((s) => s.setSettingsOpen);
-  const s = useSettings();
-  const store = useTaskStore();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [newCat, setNewCat] = useState("");
-  const [confirmClear, setConfirmClear] = useState(false);
-  const [permTick, setPermTick] = useState(0);
-  const perm = useSyncExternalStore(subscribePerm, getPerm, () => "default");
-
-  const requestPerm = async () => {
-    if (typeof Notification === "undefined") return;
-    const r = await Notification.requestPermission();
-    setPermTick(permTick + 1);
-    toast({ title: r === "granted" ? "Notifications on" : "Notifications blocked", description: r === "granted" ? "You'll get reminders while Dayflow is open." : "You can still see in-app reminders." });
-  };
-
   return (
     <Sheet open={open} onClose={() => setOpen(false)} title="Settings">
-      <div className="divide-y hairline" key={permTick}>
-        <Section icon={<Palette size={14} />} title="Appearance">
-          <Row label="Theme">
-            <Segmented<ThemePreference>
-              size="sm"
-              value={s.theme}
-              onChange={s.setTheme}
-              options={[{ value: "system", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
-            />
-          </Row>
-          <Row label="Time format">
-            <Segmented size="sm" value={s.hour12 ? "12" : "24"} onChange={(v) => s.setHour12(v === "12")} options={[{ value: "12", label: "12h" }, { value: "24", label: "24h" }]} />
-          </Row>
-        </Section>
-
-        <Section icon={<RotateCcw size={14} />} title="Calendar">
-          <Row label="Week starts on">
-            <Segmented
-              size="sm"
-              value={String(s.weekStartsOn) as "0" | "1" | "6"}
-              onChange={(v) => s.setWeekStartsOn(Number(v) as 0 | 1 | 6)}
-              options={[{ value: "6", label: "Sat" }, { value: "0", label: "Sun" }, { value: "1", label: "Mon" }]}
-            />
-          </Row>
-          <div>
-            <p className="mb-2 text-[14px]">Work days <span className="text-[12px] text-muted">(used by “Work days” repeat)</span></p>
-            <div className="flex gap-1.5">
-              {DAY_LETTERS.map((l, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-label={DAY_NAMES[i]}
-                  aria-pressed={s.workDays.includes(i)}
-                  onClick={() => s.toggleWorkDay(i)}
-                  className={cn(
-                    "grid h-9 w-9 place-items-center rounded-full text-[13px] font-semibold transition",
-                    s.workDays.includes(i) ? "bg-ios-blue text-white" : "bg-black/5 text-muted dark:bg-white/10",
-                  )}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          </div>
-        </Section>
-
-        <Section icon={<Bell size={14} />} title="Reminders">
-          <Row label="System notifications">
-            {perm === "granted" ? (
-              <span className="text-[13px] font-semibold text-ios-green">On</span>
-            ) : perm === "denied" ? (
-              <span className="text-[12px] text-muted">Blocked in browser settings</span>
-            ) : perm === "unsupported" ? (
-              <span className="text-[12px] text-muted">Not supported here</span>
-            ) : (
-              <button type="button" onClick={requestPerm} className="rounded-full bg-ios-blue px-3 py-1.5 text-[13px] font-semibold text-white">Enable</button>
-            )}
-          </Row>
-          <p className="text-[12px] text-muted">Reminders fire while Dayflow is open in a tab or installed as an app. On iPhone, add it to the Home Screen first.</p>
-        </Section>
-
-        <Section icon={<span className="block h-3 w-3 rounded-full bg-gradient-to-br from-ios-blue to-ios-purple" />} title="Categories">
-          {store.categories.map((c) => (
-            <div key={c.id} className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label={`Change color of ${c.name}`}
-                onClick={() => {
-                  const i = CATEGORY_COLORS.indexOf(c.color);
-                  store.updateCategory(c.id, { color: CATEGORY_COLORS[(i + 1) % CATEGORY_COLORS.length] });
-                }}
-                className="h-6 w-6 shrink-0 rounded-full shadow-inner ring-2 ring-white/60"
-                style={{ background: c.color }}
-              />
-              <input
-                defaultValue={c.name}
-                aria-label="Category name"
-                onBlur={(e) => e.target.value.trim() && store.updateCategory(c.id, { name: e.target.value.trim() })}
-                className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 text-[14px] outline-none focus:bg-black/5 dark:focus:bg-white/10"
-              />
-              <button
-                type="button"
-                aria-label={`Delete ${c.name}`}
-                disabled={store.categories.length <= 1}
-                onClick={() => store.deleteCategory(c.id)}
-                className="text-muted hover:text-ios-red disabled:opacity-30"
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          ))}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!newCat.trim()) return;
-              store.addCategory(newCat);
-              setNewCat("");
-            }}
-            className="flex items-center gap-2"
-          >
-            <Plus size={16} className="text-ios-blue" />
-            <input
-              value={newCat}
-              onChange={(e) => setNewCat(e.target.value)}
-              placeholder="New category"
-              aria-label="New category"
-              className="min-w-0 flex-1 rounded-lg bg-black/5 px-2 py-1.5 text-[14px] outline-none dark:bg-white/10"
-            />
-          </form>
-        </Section>
-
-        <Section icon={<Download size={14} />} title="Data">
-          <p className="text-[12px] text-muted">Everything is stored on this device. Export a backup to move it or keep it safe.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={downloadBackup} className="flex items-center gap-1.5 rounded-full bg-black/5 px-3 py-2 text-[13px] font-semibold dark:bg-white/10"><Download size={14} />Export</button>
-            <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 rounded-full bg-black/5 px-3 py-2 text-[13px] font-semibold dark:bg-white/10"><Upload size={14} />Import</button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void importBackup(f);
-                e.target.value = "";
-              }}
-            />
-            {!store.tasks.length && (
-              <button type="button" onClick={() => { useTaskStore.setState({ seeded: false }); store.seedDemo(todayISO()); }} className="flex items-center gap-1.5 rounded-full bg-black/5 px-3 py-2 text-[13px] font-semibold dark:bg-white/10"><Sparkles size={14} />Load sample day</button>
-            )}
-            {!confirmClear ? (
-              <button type="button" onClick={() => setConfirmClear(true)} className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold text-ios-red hover:bg-ios-red/10"><Trash2 size={14} />Clear all</button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => { store.clearAll(); setConfirmClear(false); toast({ title: "All tasks cleared" }); }}
-                className="rounded-full bg-ios-red px-3 py-2 text-[13px] font-semibold text-white"
-              >
-                Tap again to delete everything
-              </button>
-            )}
-          </div>
-        </Section>
-
-        <Section icon={<Keyboard size={14} />} title="Keyboard shortcuts">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
-            {SHORTCUTS.map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt><kbd className="rounded-md bg-black/5 px-1.5 py-0.5 font-mono text-[11.5px] dark:bg-white/10">{k}</kbd></dt>
-                <dd className="text-muted">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Section>
-      </div>
+      {open && <Body />}
     </Sheet>
+  );
+}
+
+function Body() {
+  const s = useSettings();
+  const session = useSession();
+  const m = useMembership();
+  const d = useData();
+  const admin = m?.access === "admin";
+  const [name, setName] = useState(session.profile?.full_name ?? "");
+  const [orgName, setOrgName] = useState(d.org?.name ?? "");
+  const [tick, setTick] = useState(0);
+  const perm = useSyncExternalStore(subPerm, getPerm, () => "default");
+  const fail = (e: unknown) => toast({ title: "Couldn't save", description: friendlyError(e), tone: "error" });
+
+  return (
+    <div className="divide-y hairline" key={tick}>
+      <Section icon={<User size={14} />} title="Profile">
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void session.updateProfile(name).then(() => toast({ title: "Saved" }, 1500)).catch(fail); }}>
+          <input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} aria-label="Your name" />
+          <Button type="submit" size="sm" variant="secondary">Save</Button>
+        </form>
+        <p className="text-[12px] text-muted">{session.user?.email} · {m ? ACCESS_LABEL[m.access] : ""}{m?.role_id ? ` · ${d.roles.find((r) => r.id === m.role_id)?.name ?? ""}` : ""}</p>
+      </Section>
+
+      <Section icon={<Palette size={14} />} title="Appearance">
+        <Row label="Theme">
+          <Segmented<ThemePreference> size="sm" value={s.theme} onChange={s.setTheme} options={[{ value: "system", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
+        </Row>
+        <Row label="Time format">
+          <Segmented size="sm" value={s.hour12 ? "12" : "24"} onChange={(v) => s.setHour12(v === "12")} options={[{ value: "12", label: "12h" }, { value: "24", label: "24h" }]} />
+        </Row>
+      </Section>
+
+      <Section icon={<Bell size={14} />} title="Notifications">
+        <Row label="Desktop / phone alerts">
+          {perm === "granted" ? <span className="text-[13px] font-semibold text-ios-green">On</span>
+            : perm === "denied" ? <span className="text-[12px] text-muted">Blocked in browser settings</span>
+            : perm === "unsupported" ? <span className="text-[12px] text-muted">Not supported here</span>
+            : <Button size="sm" onClick={() => void Notification.requestPermission().then(() => setTick(tick + 1))}>Enable</Button>}
+        </Row>
+        <p className="text-[12px] text-muted">New tasks, deadlines and reviews arrive instantly while Dayflow is open. For alerts when it&apos;s closed, connect an agent below (e.g. one that messages you on Slack or WhatsApp).</p>
+      </Section>
+
+      {admin && d.org && (
+        <Section icon={<Building2 size={14} />} title="Workspace">
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void d.updateOrg({ name: orgName.trim() }).then(() => { toast({ title: "Saved" }, 1500); void session.refreshMemberships(); }).catch(fail); }}>
+            <input value={orgName} onChange={(e) => setOrgName(e.target.value)} className={inputCls} aria-label="Workspace name" />
+            <Button type="submit" size="sm" variant="secondary">Save</Button>
+          </form>
+          <div>
+            <p className="mb-2 text-[14px]">Work days <span className="text-[12px] text-muted">(for “Work days” repeating tasks)</span></p>
+            <div className="flex gap-1.5">
+              {DAYS.map((l, i) => {
+                const on = d.org!.work_days.includes(i);
+                return (
+                  <button key={i} type="button" aria-label={DAY_NAMES[i]} aria-pressed={on}
+                    onClick={() => void d.updateOrg({ work_days: on ? d.org!.work_days.filter((x) => x !== i) : [...d.org!.work_days, i].sort() }).catch(fail)}
+                    className={cn("grid h-9 w-9 place-items-center rounded-full text-[13px] font-semibold", on ? "bg-ios-blue text-white" : "bg-black/5 text-muted dark:bg-white/10")}>{l}</button>
+                );
+              })}
+            </div>
+          </div>
+          <Row label="Timezone">
+            <select value={d.org.timezone} onChange={(e) => void d.updateOrg({ timezone: e.target.value }).catch(fail)} className={cn(inputCls, "w-auto py-1.5")}>
+              {["Asia/Dhaka", "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "UTC"].map((z) => <option key={z}>{z}</option>)}
+            </select>
+          </Row>
+        </Section>
+      )}
+
+      {admin && (
+        <Section icon={<Bot size={14} />} title="AI agent & automations">
+          <AgentSection />
+        </Section>
+      )}
+
+      <Section icon={<Building2 size={14} />} title="Workspaces">
+        {session.memberships.map((x) => (
+          <button key={x.org_id} type="button" onClick={() => { session.setOrg(x.org_id); useUI.getState().setSettingsOpen(false); }}
+            className={cn("flex items-center justify-between rounded-xl px-3 py-2 text-left text-[14px]", x.org_id === session.orgId ? "bg-ios-blue/10 font-semibold text-ios-blue" : "hover:bg-black/5 dark:hover:bg-white/10")}>
+            {x.organization.name}<span className="text-[11.5px] font-normal text-muted">{ACCESS_LABEL[x.access]}</span>
+          </button>
+        ))}
+        <JoinOrCreate />
+      </Section>
+
+      <Section icon={<Keyboard size={14} />} title="Keyboard shortcuts">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+          {SHORTCUTS.map(([k, v]) => (
+            <div key={k} className="contents"><dt><kbd className="rounded-md bg-black/5 px-1.5 py-0.5 font-mono text-[11.5px] dark:bg-white/10">{k}</kbd></dt><dd className="text-muted">{v}</dd></div>
+          ))}
+        </dl>
+      </Section>
+
+      <div className="px-5 py-4">
+        <Button variant="secondary" onClick={() => void session.signOut()} className="w-full text-ios-red"><LogOut size={15} /> Sign out</Button>
+      </div>
+    </div>
+  );
+}
+
+function JoinOrCreate() {
+  const session = useSession();
+  const [mode, setMode] = useState<"none" | "join" | "create">("none");
+  const [v, setV] = useState("");
+  if (mode === "none")
+    return (
+      <div className="flex gap-2">
+        <Button size="sm" variant="secondary" onClick={() => setMode("join")}>Join with code</Button>
+        <Button size="sm" variant="ghost" onClick={() => setMode("create")}><Plus size={13} /> New workspace</Button>
+      </div>
+    );
+  return (
+    <form className="flex gap-2" onSubmit={(e) => {
+      e.preventDefault();
+      const p = mode === "join" ? session.joinOrg(v) : session.createOrg(v);
+      void p.then(() => { setMode("none"); setV(""); useUI.getState().setSettingsOpen(false); }).catch((er) => toast({ title: "Couldn't do that", description: friendlyError(er), tone: "error" }));
+    }}>
+      <input autoFocus value={v} onChange={(e) => setV(e.target.value)} className={inputCls} placeholder={mode === "join" ? "Invite code" : "Workspace name"} />
+      <Button type="submit" size="sm">{mode === "join" ? "Join" : "Create"}</Button>
+    </form>
   );
 }
