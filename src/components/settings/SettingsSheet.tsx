@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Bot, Building2, Keyboard, LogOut, Palette, Plus, User } from "lucide-react";
+import { Bell, Bot, Building2, Keyboard, LogOut, Palette, Plug, Plus, User } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Segmented } from "@/components/ui/Segmented";
@@ -15,6 +15,7 @@ import { toast } from "@/store/toasts";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/cn";
 import { AgentSection } from "./AgentSection";
+import { McpSection } from "./McpSection";
 
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -115,6 +116,12 @@ function Body() {
       {admin && (
         <Section icon={<Bot size={14} />} title="AI agent & automations">
           <AgentSection />
+        </Section>
+      )}
+
+      {admin && (
+        <Section icon={<Plug size={14} />} title="AI model access (MCP)">
+          <McpSection />
         </Section>
       )}
 
